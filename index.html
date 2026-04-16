@@ -1,0 +1,1264 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+
+const C = {
+  cream:"#f5f0e8",cream2:"#ede7da",cream3:"#faf7f2",cream4:"#e8dfd0",
+  terra:"#c8653a",terraLt:"#d4845f",terraDk:"#9e4a28",terraDim:"rgba(200,101,58,.12)",
+  brown:"#6b3f28",sand:"#b89b7a",sandLt:"#d4bfa0",
+  text:"#3d2a1e",textMd:"#7a5c46",textLt:"#a88c78",
+  border:"rgba(107,63,40,.12)",border2:"rgba(107,63,40,.07)",
+  white:"#fdfcf9",green:"#2d5a27",orange:"#e8682a",
+};
+
+const DEF = {
+  h_eye:"Dixième anniversaire de mariage · 2027",
+  h_n1:"Jean-Sebastian",h_n2:"Trypheine",
+  h_date:"18 Février 2027 · Assinie Beach · Côte d'Ivoire",
+  i_text:"Rejoignez Jean-Sebastian & Trypheine pour une semaine inoubliable au cœur de la Côte d'Ivoire — du 13 au 21 Février 2027, entre Abidjan et les plages dorées d'Assinie.",
+  his_since:"10 juin 2016",his_years:"10",
+  his_quote:"Une décennie de regards partagés, de voyages qui ont repoussé les horizons, et d'un amour qui grandit chaque jour.",
+  his_p1:"Il y a dix ans, Jean-Sebastian et Trypheine se sont dit oui. Depuis ce jour, chaque aube nouvelle, chaque voyage, chaque éclat de rire partagé a tissé un peu plus le fil de cette histoire extraordinaire.",
+  his_p2:"Pour marquer cette décennie d'amour, ils ont choisi la Côte d'Ivoire — leur terre d'élection. Assinie, avec ses plages infinies et sa lumière d'or, sera l'écrin de cette semaine inoubliable.",
+  his_p3:"Merci d'être là. Votre présence à leurs côtés est, tout simplement, le plus beau des cadeaux.",
+  cd_target:"2027-02-18T16:00:00",
+  l1_n:"Résidence Casa Deo",l1_loc:"Riviera 2 · Abidjan",l1_cap:"F3 ou F4 disponibles",l1_d:"On a pensé à vous ! La Résidence Casa Deo est un endroit vraiment sympa, bien situé à la Riviera 2. Salle de sport 24h/24, piscine + bassin enfant, chambres avec douches modernes, cuisine équipée électroménager complet, balcon, buanderie et fibre optique. Tout le confort pour profiter de la semaine à fond.",
+  p0_t:"Bienvenue à Abidjan !",p0_d:"Arrivées, check-in, repos du voyage. La semaine commence dès demain.",
+  p1_t:"Repas de bienvenue & Piscine Ivoire",p1_d:"Bushman Café 12h · Piscine Hôtel Ivoire Club après-midi. 7 000 FCFA.",
+  p2_t:"Domaine Bini Lagune",p2_d:"9h→17h — Journée complète lagune. Repas inclus. 18 000 FCFA/pers.",
+  p3_t:"Parc National du Banco & Dîner",p3_d:"14h — Balade VTT / forêt équatoriale. 5 000 FCFA/adulte. Dîner le soir.",
+  p4_t:"Grand-Bassam & Atelier Adinkra",p4_d:"Matin — Atelier pagne (15 000 FCFA/adulte). Après-midi — visite UNESCO.",
+  p5_t:"La Réception · Villa des Amours · Assinie",p5_d:"9h — Car privatisé depuis Abidjan → Assinie. Cérémonie, cocktail, buffet ivoirien, soirée dansante. Code couleur : rose · orange · jaune · vert. Tenue de soirée exigée. Pour dormir sur place, nous vous conseillons de réserver au Coucoue Lodge — à deux pas du lieu de réception.",
+  p6_t:"Journée Plage — Coucoue Lodge",p6_d:"12h déjeuner, thème blanc. Plage, piscine, jet-ski. Retour Abidjan en soirée.",
+  p7_t:"Marché & Soirée Ivoirienne",p7_d:"14h — Marché Cocody Saint-Jean. Soir — dîner et soirée coupé-décalé.",
+  p8_t:"Départs & Repas en Famille",p8_d:"Bon retour à tous. Pour les derniers : Foutou Sauce Graine chez les parents.",
+  j_sub:"9h — Car privatisé depuis Abidjan → Coucoue Lodge. Cérémonie, cocktail, buffet ivoirien, soirée dansante. Code couleur : rose · orange · jaune · vert. Tenue de soirée exigée.",
+  j_p1_t:"Villa des Amours, Assinie",j_p1_d:"Site privatisé au bord de l'océan, accès direct à la plage.",
+  j_p2_t:"Couleurs : rose · orange · jaune · vert",j_p2_d:"Tenue de soirée exigée. Chaussures adaptées à la plage conseillées.",
+  r_deadline:"1er Novembre 2026",
+  r_intro:"Merci de confirmer votre présence avant le 1er novembre 2026 afin que nous puissions organiser au mieux cette semaine exceptionnelle pour vous accueillir.",
+  f_email1:"tryetjs10@gmail.com",f_email2:"",
+  f_phone:"WhatsApp — vous avez déjà nos numéros 😊",
+  f_addr1:"Villa des Amours",f_addr2:"Assinie, Côte d'Ivoire",f_addr3:"18 Février 2027 · 16h",
+};
+
+const IMG_SLOTS = ["m0","m1","m2","m3","m4"];
+const LOG_GAL_MAX = 8;
+
+/* Extrait l'ID YouTube d'une URL quelconque */
+function ytId(url) {
+  if (!url) return null;
+  const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+/* Retourne l'URL embed YouTube avec autoplay/mute/loop */
+function ytEmbed(url) {
+  const id = ytId(url);
+  if (!id) return null;
+  return `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&showinfo=0&rel=0&modestbranding=1&playsinline=1`;
+}
+
+/* ─── INDEXEDDB (vidéo & gros fichiers) ─── */
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open("ws_media", 1);
+    r.onupgradeneeded = e => e.target.result.createObjectStore("files");
+    r.onsuccess = e => res(e.target.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function idbGet(key) {
+  try {
+    const db = await openDB();
+    return new Promise((res, rej) => {
+      const q = db.transaction("files","readonly").objectStore("files").get(key);
+      q.onsuccess = () => res(q.result ?? null);
+      q.onerror = () => rej(q.error);
+    });
+  } catch { return null; }
+}
+async function idbSet(key, val) {
+  try {
+    const db = await openDB();
+    return new Promise((res, rej) => {
+      const tx = db.transaction("files","readwrite");
+      tx.objectStore("files").put(val, key);
+      tx.oncomplete = () => res();
+      tx.onerror = () => rej(tx.error);
+    });
+  } catch {}
+}
+
+/* ─── HOOK STOCKAGE ─── */
+function useStorage() {
+  const [data, setData] = useState(DEF);
+  const [imgs, setImgs] = useState({});
+  const [logGal, setLogGal] = useState([]);
+  const [ready, setReady] = useState(false);
+  const [toast, setToast] = useState("");
+  const deb = useRef(null);
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const d = await window.storage.get("ws_data");
+        if (d) setData(prev => ({ ...prev, ...JSON.parse(d.value) }));
+      } catch {}
+      for (const slot of IMG_SLOTS) {
+        try {
+          const r = await window.storage.get("ws_img_" + slot);
+          if (r) setImgs(prev => ({ ...prev, [slot]: r.value }));
+        } catch {}
+      }
+      try {
+        const g = await idbGet("log_gallery");
+        if (g) setLogGal(g);
+      } catch {}
+      setReady(true);
+    }
+    load();
+  }, []);
+
+  const showToast = useCallback((msg = "Enregistré ✓") => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 2200);
+  }, []);
+
+  const persist = useCallback(async (d) => {
+    try {
+      await window.storage.set("ws_data", JSON.stringify(d));
+      showToast("Modifications enregistrées ✓");
+    } catch { showToast("Erreur de sauvegarde"); }
+  }, [showToast]);
+
+  const update = useCallback((key, val) => {
+    setData(prev => {
+      const next = { ...prev, [key]: val };
+      clearTimeout(deb.current);
+      deb.current = setTimeout(() => persist(next), 700);
+      return next;
+    });
+  }, [persist]);
+
+  const updateImg = useCallback(async (slot, base64) => {
+    setImgs(prev => ({ ...prev, [slot]: base64 }));
+    try {
+      await window.storage.set("ws_img_" + slot, base64);
+      showToast("Photo enregistrée ✓");
+    } catch {}
+  }, [showToast]);
+
+  const addLogPhoto = useCallback(async (base64) => {
+    setLogGal(prev => {
+      const next = [...prev, base64].slice(0, LOG_GAL_MAX);
+      idbSet("log_gallery", next);
+      return next;
+    });
+    showToast("Photo ajoutée ✓");
+  }, [showToast]);
+
+  const removeLogPhoto = useCallback(async (idx) => {
+    setLogGal(prev => {
+      const next = prev.filter((_,i) => i !== idx);
+      idbSet("log_gallery", next);
+      return next;
+    });
+  }, []);
+
+  return { data, imgs, logGal, ready, toast, update, updateImg, addLogPhoto, removeLogPhoto };
+}
+
+/* ─── TEXTE ÉDITABLE ─── */
+function Tx({ k, tag: Tag = "span", em, data, onUpdate, style, ...rest }) {
+  const ref = useRef(null);
+  const active = useRef(false);
+  useEffect(() => {
+    if (ref.current && !active.current) ref.current.textContent = data[k] ?? "";
+  }, [data[k], em]);
+  return (
+    <Tag ref={ref}
+      contentEditable={em || undefined}
+      suppressContentEditableWarning
+      onFocus={() => { active.current = true; }}
+      onBlur={em ? e => { active.current = false; onUpdate(k, e.currentTarget.textContent); } : undefined}
+      style={{
+        ...style,
+        outline: em ? "1.5px dashed rgba(200,101,58,.45)" : "none",
+        cursor: em ? "text" : "inherit",
+        borderRadius: em ? 3 : 0,
+        padding: em ? "0 2px" : undefined,
+        transition: "outline .2s, background .2s",
+        background: em ? "rgba(200,101,58,.04)" : "transparent",
+      }}
+      {...rest}
+    />
+  );
+}
+
+/* ─── IMAGE ÉDITABLE ─── */
+function Im({ slot, imgs, onImg, em, placeholder, style }) {
+  const src = imgs[slot];
+  const handle = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = ev => onImg(slot, ev.target.result);
+    r.readAsDataURL(f);
+  };
+  return (
+    <div style={{ position:"relative", overflow:"hidden", ...style }}>
+      {src
+        ? <img src={src} alt="" style={{ width:"100%",height:"100%",objectFit:"cover",position:"absolute",inset:0,display:"block" }} />
+        : placeholder
+      }
+      {em && (
+        <label style={{
+          position:"absolute",inset:0,cursor:"pointer",zIndex:10,
+          display:"flex",alignItems:"center",justifyContent:"center",
+          background: src ? "rgba(61,42,30,.0)" : "rgba(200,101,58,.06)",
+          transition:"background .3s",
+        }}
+          onMouseEnter={e=>e.currentTarget.style.background="rgba(61,42,30,.38)"}
+          onMouseLeave={e=>e.currentTarget.style.background=src?"rgba(61,42,30,.0)":"rgba(200,101,58,.06)"}
+        >
+          <span style={{
+            fontSize:".44rem",letterSpacing:".18em",textTransform:"uppercase",
+            color:C.white,background:"rgba(61,42,30,.55)",padding:".28rem .7rem",
+            opacity: src ? 0 : 1, transition:"opacity .3s", pointerEvents:"none",
+          }}>📷 {src?"Changer la photo":"+ Ajouter une photo"}</span>
+          <input type="file" accept="image/*" onChange={handle} style={{position:"absolute",inset:0,opacity:0,cursor:"pointer",fontSize:0}} />
+        </label>
+      )}
+    </div>
+  );
+}
+
+/* ─── SVG STRELITZIA (Oiseau de Paradis) ─── */
+
+/* Fleur strelitzia individuelle — cx/cy = base de la tige, angle = inclinaison */
+const Strelitzia = ({ x=0, y=0, scale=1, angle=0, opacity=1 }) => (
+  <g transform={`translate(${x},${y}) rotate(${angle}) scale(${scale})`} opacity={opacity}>
+    {/* Tige */}
+    <path d="M0 0 C-2 -40 -4 -90 -6 -140" stroke="#3d6b2a" strokeWidth="3.5" fill="none" strokeLinecap="round"/>
+    {/* Grande feuille gauche */}
+    <path d="M-6 -80 C-40 -100 -80 -95 -110 -75 C-78 -90 -38 -92 -6 -80Z" fill="#2d5a22"/>
+    <path d="M-6 -80 C-8 -82 -110 -75 -110 -75" stroke="#1e3d18" strokeWidth=".8" fill="none" opacity=".4"/>
+    {/* Feuille droite */}
+    <path d="M-6 -100 C20 -118 55 -112 78 -95 C52 -108 18 -112 -6 -100Z" fill="#3a7032"/>
+    {/* Spathe (bec vert) */}
+    <path d="M-8 -138 C-4 -150 6 -152 14 -148 C10 -138 4 -132 -8 -138Z" fill="#4a8a35"/>
+    <path d="M-8 -138 C-12 -145 -8 -155 -2 -158 C-6 -148 -8 -145 -8 -138Z" fill="#3d7a2a"/>
+    {/* Pétale orange 1 */}
+    <path d="M4 -145 C18 -165 38 -170 52 -162 C40 -155 22 -152 4 -145Z" fill="#f07020"/>
+    {/* Pétale orange 2 */}
+    <path d="M6 -141 C22 -158 44 -160 58 -150 C44 -145 24 -144 6 -141Z" fill="#f89030"/>
+    {/* Pétale orange 3 */}
+    <path d="M2 -149 C14 -172 34 -180 50 -174 C36 -164 18 -160 2 -149Z" fill="#e85518"/>
+    {/* Langue bleue-violette */}
+    <path d="M8 -144 C16 -156 28 -162 36 -158 C30 -150 20 -148 8 -144Z" fill="#3a28a0"/>
+    <path d="M10 -141 C20 -152 32 -155 38 -150 C30 -144 20 -142 10 -141Z" fill="#5840c0"/>
+    {/* Détail spathe */}
+    <path d="M-6 -138 C0 -136 6 -138 10 -142" stroke="#2d6020" strokeWidth="1" fill="none" opacity=".6"/>
+  </g>
+);
+
+/* Bouton strelitzia (version plus petite pour l'histoire) */
+const StreliziaBouquet = () => (
+  <svg viewBox="-60 -200 240 220" style={{width:220,marginBottom:"1.5rem"}} overflow="visible">
+    <Strelitzia x={60} y={10} scale={1} angle={0} opacity={1}/>
+    <Strelitzia x={95} y={10} scale={.85} angle={12} opacity={.9}/>
+    <Strelitzia x={25} y={10} scale={.8} angle={-14} opacity={.85}/>
+    {/* Grande feuille de fond */}
+    <path d="M60 0 C10 -30 -40 -20 -55 10 C-30 -10 15 -20 60 0Z" fill="#2d5a22" opacity=".7"/>
+    <path d="M60 0 C100 -25 140 -15 155 12 C130 -8 95 -18 60 0Z" fill="#3a7032" opacity=".65"/>
+  </svg>
+);
+
+/* Coin bas-gauche hero */
+const FlowerBL = () => (
+  <svg style={{position:"absolute",bottom:-20,left:-30,width:340,zIndex:5,pointerEvents:"none"}} viewBox="-30 -280 340 320" overflow="visible">
+    <Strelitzia x={80} y={0} scale={1.4} angle={-8} opacity={.92}/>
+    <Strelitzia x={140} y={0} scale={1.1} angle={5} opacity={.82}/>
+    <Strelitzia x={30} y={0} scale={1} angle={-18} opacity={.75}/>
+    {/* Grandes feuilles de fond */}
+    <path d="M80 0 C20 -40 -28 -20 -30 15 C0 -10 40 -28 80 0Z" fill="#2d5a22" opacity=".8"/>
+    <path d="M80 0 C130 -35 185 -22 200 10 C165 -12 120 -25 80 0Z" fill="#3a7032" opacity=".72"/>
+    <path d="M55 -5 C5 -45 -20 -80 -10 -110 C-5 -75 10 -42 55 -5Z" fill="#2d5a22" opacity=".6"/>
+  </svg>
+);
+
+/* Coin haut-droit hero */
+const FlowerTR = () => (
+  <svg style={{position:"absolute",top:-20,right:-30,width:300,zIndex:5,pointerEvents:"none",transform:"scaleX(-1)"}} viewBox="-20 -280 300 300" overflow="visible">
+    <Strelitzia x={80} y={0} scale={1.2} angle={10} opacity={.88}/>
+    <Strelitzia x={130} y={0} scale={.95} angle={-5} opacity={.78}/>
+    <Strelitzia x={35} y={0} scale={.85} angle={20} opacity={.7}/>
+    <path d="M80 0 C30 -38 -18 -24 -20 8 C5 -12 42 -26 80 0Z" fill="#2d5a22" opacity=".75"/>
+    <path d="M80 0 C120 -32 165 -20 175 8 C145 -10 108 -22 80 0Z" fill="#3a7032" opacity=".68"/>
+  </svg>
+);
+
+/* Grande fleur centrée dans "Notre Histoire" */
+const BigFlower = () => <StreliziaBouquet/>;
+
+/* ─── EN-TÊTE DE SECTION ─── */
+const SecH = ({ eye, title, dark=false }) => (
+  <div style={{textAlign:"center",marginBottom:"3.5rem"}}>
+    <span style={{fontSize:".5rem",letterSpacing:".42em",textTransform:"uppercase",color:dark?"rgba(245,240,232,.6)":C.terra,display:"block",marginBottom:".6rem",fontWeight:300}}>{eye}</span>
+    <h2 style={{fontFamily:"'Cormorant Garamond',serif",fontWeight:300,fontSize:"clamp(1.7rem,3.8vw,2.8rem)",letterSpacing:".15em",textTransform:"uppercase",color:dark?C.white:C.text,marginBottom:".7rem",lineHeight:1.2}}>{title}</h2>
+    <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:"1.1rem"}}>
+      <div style={{width:50,height:1,background:`linear-gradient(to right,transparent,${dark?"rgba(245,240,232,.22)":C.sandLt})`}}/>
+      <span style={{fontSize:".48rem",color:dark?"rgba(245,240,232,.4)":C.terra}}>✦</span>
+      <div style={{width:50,height:1,background:`linear-gradient(to left,transparent,${dark?"rgba(245,240,232,.22)":C.sandLt})`}}/>
+    </div>
+  </div>
+);
+
+/* ─── NAV ─── */
+const Nav = ({ scrolled, em, data, onUpdate }) => {
+  const links = [["histoire","Histoire"],["venir","Côte d'Ivoire"],["logements","Logements"],["programme","Programme"],["lejour","Le Jour J"],["bonsplans","Bons Plans"],["cagnotte","Cagnotte"],["rsvp","RSVP"]];
+  return (
+    <nav style={{position:"sticky",top:0,zIndex:900,display:"flex",alignItems:"center",justifyContent:"space-between",padding:"0 2.5rem",height:62,background:scrolled?"rgba(245,240,232,.97)":"transparent",borderBottom:scrolled?`1px solid ${C.border}`:"1px solid transparent",backdropFilter:scrolled?"blur(16px)":"none",transition:"all .4s"}}>
+      <div style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"1.05rem",color:C.terra}}>
+        <Tx k="h_n1" em={em} data={data} onUpdate={onUpdate} style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",color:C.terra}}/>{" & "}
+        <Tx k="h_n2" em={em} data={data} onUpdate={onUpdate} style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",color:C.terra}}/>
+      </div>
+      <div style={{display:"flex",gap:"1.8rem"}}>
+        {links.map(([id,l])=>(
+          <a key={id} href={"#"+id} style={{fontSize:".52rem",fontWeight:300,letterSpacing:".26em",textTransform:"uppercase",color:C.textMd,textDecoration:"none"}}
+            onMouseEnter={e=>e.target.style.color=C.terra} onMouseLeave={e=>e.target.style.color=C.textMd}>{l}</a>
+        ))}
+      </div>
+    </nav>
+  );
+};
+
+/* ─── HERO ─── */
+const Hero = ({ em, data, onUpdate, imgs, onImg }) => (
+  <section id="hero" style={{position:"relative",width:"100%",height:"100vh",minHeight:600,overflow:"hidden",display:"flex",flexDirection:"column",marginTop:-62}}>
+    <Im slot="hero_bg" imgs={imgs} onImg={onImg} em={em}
+      placeholder={<div style={{position:"absolute",inset:0,background:"linear-gradient(180deg,#2d8a6a,#1a6a50 38%,#0e4a38 58%,#a8855a 80%,#c4a06a)"}}/>}
+      style={{position:"absolute",inset:0,zIndex:0}}
+    />
+    <div style={{position:"absolute",inset:0,background:"linear-gradient(to bottom,rgba(61,42,30,.48) 0%,rgba(61,42,30,.08) 32%,rgba(61,42,30,.08) 55%,rgba(61,42,30,.68) 100%)",zIndex:1}}/>
+    <FlowerBL/><FlowerTR/>
+    <div style={{position:"relative",zIndex:10,flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"flex-end",padding:"0 2rem 5.5rem",textAlign:"center"}}>
+      <Tx k="h_eye" em={em} data={data} onUpdate={onUpdate} tag="p" style={{fontSize:".52rem",letterSpacing:".44em",textTransform:"uppercase",color:"rgba(245,240,232,.72)",fontWeight:300,marginBottom:"1.1rem"}}/>
+      <h1 style={{fontFamily:"'Cormorant Garamond',serif",fontWeight:300,fontSize:"clamp(2.2rem,6vw,4.8rem)",letterSpacing:".18em",textTransform:"uppercase",color:C.white,lineHeight:1.1,textShadow:"0 2px 28px rgba(61,42,30,.38)"}}>
+        <Tx k="h_n1" em={em} data={data} onUpdate={onUpdate} style={{fontFamily:"inherit",fontWeight:"inherit",color:"inherit",letterSpacing:"inherit",textTransform:"inherit",display:"block"}}/>
+        <span style={{display:"block",fontStyle:"italic",fontSize:".52em",letterSpacing:".1em",textTransform:"none",color:"rgba(245,240,232,.72)",margin:".18em 0"}}>&amp;</span>
+        <Tx k="h_n2" em={em} data={data} onUpdate={onUpdate} style={{fontFamily:"inherit",fontWeight:"inherit",color:"inherit",letterSpacing:"inherit",textTransform:"inherit",display:"block"}}/>
+      </h1>
+      <div style={{display:"flex",alignItems:"center",gap:"1.4rem",marginTop:"1.4rem"}}>
+        <div style={{width:38,height:1,background:"rgba(245,240,232,.38)"}}/>
+        <Tx k="h_date" em={em} data={data} onUpdate={onUpdate} tag="span" style={{fontSize:".52rem",letterSpacing:".28em",textTransform:"uppercase",color:"rgba(245,240,232,.78)",fontWeight:300}}/>
+        <div style={{width:38,height:1,background:"rgba(245,240,232,.38)"}}/>
+      </div>
+    </div>
+  </section>
+);
+
+/* ─── INTRO ─── */
+const Intro = ({ em, data, onUpdate }) => (
+  <div style={{background:C.terra,padding:"3rem 2rem",textAlign:"center",position:"relative",overflow:"hidden"}}>
+    <div style={{position:"absolute",inset:0,backgroundImage:"radial-gradient(circle,rgba(255,255,255,.04) 1px,transparent 1px)",backgroundSize:"22px 22px"}}/>
+    <Tx k="i_text" em={em} data={data} onUpdate={onUpdate} tag="p"
+      style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"clamp(1.05rem,2.4vw,1.5rem)",color:"rgba(253,252,249,.9)",letterSpacing:".05em",lineHeight:1.75,position:"relative",maxWidth:680,margin:"0 auto"}}/>
+  </div>
+);
+
+/* ─── HISTOIRE ─── */
+const Histoire = ({ em, data, onUpdate, imgs, onImg }) => (
+  <section id="histoire" style={{padding:"5.5rem 2rem",background:C.cream2,position:"relative",overflow:"hidden"}}>
+    <div style={{position:"absolute",bottom:"-1rem",right:"-1rem",fontFamily:"'Cormorant Garamond',serif",fontSize:"10rem",fontWeight:600,color:"rgba(107,63,40,.035)",lineHeight:1,pointerEvents:"none",userSelect:"none"}}>HISTOIRE</div>
+    <div style={{maxWidth:1080,margin:"0 auto"}}>
+      <SecH eye="Notre belle aventure" title="Notre Histoire"/>
+      <div style={{textAlign:"center",marginBottom:"3rem"}}>
+        <div style={{display:"inline-flex",alignItems:"center",gap:"1.2rem",border:`1px solid ${C.border}`,padding:".55rem 1.8rem",flexWrap:"wrap",justifyContent:"center"}}>
+          <span style={{fontSize:".5rem",letterSpacing:".3em",textTransform:"uppercase",color:C.terra}}>Mariés depuis le</span>
+          <Tx k="his_since" em={em} data={data} onUpdate={onUpdate} tag="strong" style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"1.35rem",color:C.terraLt,fontWeight:300}}/>
+          <span style={{fontSize:".5rem",letterSpacing:".3em",textTransform:"uppercase",color:C.terra}}>·</span>
+          <Tx k="his_years" em={em} data={data} onUpdate={onUpdate} tag="strong" style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"1.35rem",color:C.terraLt,fontWeight:300}}/>
+          <span style={{fontSize:".5rem",letterSpacing:".3em",textTransform:"uppercase",color:C.terra}}>ans d'amour</span>
+        </div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",border:`1px solid ${C.border}`,marginBottom:"2.5rem"}}>
+        <div style={{padding:"2.5rem",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",borderRight:`1px solid ${C.border}`}}>
+          <BigFlower/>
+          <Tx k="his_quote" em={em} data={data} onUpdate={onUpdate} tag="p" style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"1.15rem",lineHeight:1.8,color:C.textMd,textAlign:"center",padding:"0 1rem"}}/>
+        </div>
+        <div style={{padding:"2.5rem"}}>
+          {["his_p1","his_p2","his_p3"].map(k=>(
+            <Tx key={k} k={k} em={em} data={data} onUpdate={onUpdate} tag="p" style={{fontSize:".88rem",lineHeight:2,color:C.textMd,marginBottom:"1rem",display:"block"}}/>
+          ))}
+        </div>
+      </div>
+      {/* Mosaïque */}
+      <div style={{display:"grid",gridTemplateColumns:"1.5fr 1fr 1fr",gridTemplateRows:"auto auto",gap:3}}>
+        {[["m0",true,"🌺","Photo principale"],["m1",false,"📸","Souvenir"],["m2",false,"📸","Souvenir"],["m3",false,"📸","Souvenir"],["m4",false,"📸","Souvenir"]].map(([slot,big,ico,lbl])=>(
+          <Im key={slot} slot={slot} imgs={imgs} onImg={onImg} em={em}
+            style={{gridRow:big?"span 2":undefined,aspectRatio:big?"3/4":"1/1",background:C.cream3,border:`1px dashed ${C.border}`,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:".4rem"}}
+            placeholder={<><span style={{fontSize:big?"1.6rem":"1.2rem",color:C.sandLt}}>{ico}</span><span style={{fontSize:".44rem",letterSpacing:".18em",textTransform:"uppercase",color:C.textLt}}>{lbl}</span></>}
+          />
+        ))}
+      </div>
+    </div>
+  </section>
+);
+
+/* ─── COUNTDOWN ─── */
+const Countdown = ({ data }) => {
+  const [time,setTime] = useState({j:"—",h:"—",m:"—",s:"—"});
+  useEffect(()=>{
+    const tick=()=>{
+      const diff=new Date(data.cd_target)-new Date();
+      if(diff<0)return;
+      setTime({j:Math.floor(diff/864e5),h:Math.floor((diff%864e5)/36e5),m:Math.floor((diff%36e5)/6e4),s:Math.floor((diff%6e4)/1e3)});
+    };
+    tick();const id=setInterval(tick,1000);return()=>clearInterval(id);
+  },[data.cd_target]);
+  return(
+    <div style={{padding:"3.5rem 2rem",background:C.cream4,borderTop:`1px solid ${C.border}`,borderBottom:`1px solid ${C.border}`}}>
+      <p style={{textAlign:"center",marginBottom:"1.8rem",fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",color:C.textMd,fontSize:"1rem",letterSpacing:".06em"}}>Compte à rebours · {data.h_date?.split("·")[0]?.trim()}</p>
+      <div style={{display:"flex",justifyContent:"center",maxWidth:640,margin:"0 auto"}}>
+        {[["Jours",time.j],["Heures",time.h],["Minutes",time.m],["Secondes",time.s]].map(([l,v],i)=>(
+          <div key={l} style={{flex:1,textAlign:"center",padding:"1.5rem .8rem",borderRight:i<3?`1px solid ${C.border}`:"none"}}>
+            <span style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"clamp(2rem,4vw,3.5rem)",color:C.terra,display:"block",lineHeight:1}}>{v}</span>
+            <span style={{fontSize:".48rem",letterSpacing:".28em",textTransform:"uppercase",color:C.textLt,display:"block",marginTop:".35rem"}}>{l}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/* ─── VENIR ─── */
+const TABS_DEF=[
+  {id:"vaccins",label:"💉 Vaccins",cards:[{ico:"💉",t:"Vaccin obligatoire",p:"Fièvre Jaune — certificat international exigé à l'entrée. À faire au moins 10 jours avant le départ."},{ico:"🦟",t:"Paludisme",p:"Traitement antipaludéen fortement conseillé. La prescription doit être faite 4 à 6 semaines avant le départ. Emportez également un répulsif DEET 30 %+."},{ico:"🏥",t:"Avant le départ",p:"Consultez un centre de vaccinations internationales 6 à 8 semaines avant pour un bilan complet adapté à votre situation."}]},
+  {id:"visa",label:"🛂 Visa",cards:[{ico:"🛂",t:"E-Visa en ligne",p:"snedai.com/e-visa — 72h à 5 jours ouvrés. Valable 90 jours touristique."},{ico:"📋",t:"Documents",p:"Passeport valide 6 mois min · Certificat fièvre jaune · Photo · Justificatif logement · Billet A/R."},{ico:"⏰",t:"Anticipez",p:"Faites la demande au moins 2 semaines avant le départ. Gardez une copie numérique et papier."}]},
+  {id:"vols",label:"✈️ Vols",cards:[{ico:"✈️",t:"Air Côte d'Ivoire",p:"Compagnie nationale ivoirienne. Vols depuis Paris et plusieurs villes européennes."},{ico:"✈️",t:"Air France",p:"Vol direct Paris CDG → Abidjan (ABJ). Plusieurs fréquences par semaine."},{ico:"✈️",t:"Brussels Airlines",p:"Idéal pour les invités depuis la Belgique ou le nord de la France. Bruxelles → Abidjan."},{ico:"✈️",t:"Corsair",p:"Compagnie française avec des tarifs souvent compétitifs. Paris Orly → Abidjan."},{ico:"💶",t:"Budget & quand réserver ?",p:"Comptez entre 500 € et 600 € A/R au bon moment. Réservez 6 à 3 mois avant. Idéalement entre août et novembre 2026."}]},
+  {id:"argent",label:"💳 Argent",cards:[{ico:"💵",t:"Liquide",p:"Changez à l'aéroport Félix Houphouët-Boigny. Monnaie : Franc CFA (XOF)."},{ico:"💳",t:"Carte sans frais",p:"Revolut, Wise ou N26 — zéro frais de transaction, excellent taux de change."},{ico:"💡",t:"Conseils",p:"Grands établissements : Visa/Mastercard · Marchés : liquide · Mobile Money (Orange, MTN) répandu."}]},
+  {id:"conseils-gen",label:"☀️ Conseils",cards:[{ico:"🌡️",t:"Climat en février",p:"Saison sèche — 25 °C à 33 °C. Quelques averses brèves en soirée."},{ico:"👗",t:"Tenue",p:"Vêtements légers · Chapeau & lunettes · Crème solaire · Tenue de soirée pour le Jour J · Tenue blanche le 19."},{ico:"🚗",t:"Transport",p:"Yango (équivalent Uber) — fiable, économique, 24h/24. Carte SIM locale à l'aéroport."}]},
+];
+const Venir = ({ em, data, onUpdate }) => {
+  const [active,setActive]=useState("vaccins");
+  const cur=TABS_DEF.find(t=>t.id===active);
+  return(
+    <section id="venir" style={{padding:"5.5rem 2rem",background:C.cream}}>
+      <div style={{maxWidth:1080,margin:"0 auto"}}>
+        <SecH eye="Informations pratiques" title="Venir en Côte d'Ivoire"/>
+        <div style={{display:"flex",borderBottom:`1px solid ${C.border}`,marginBottom:"2.5rem",overflowX:"auto",scrollbarWidth:"none"}}>
+          {TABS_DEF.map(t=>(
+            <button key={t.id} onClick={()=>setActive(t.id)} style={{background:"none",border:"none",borderBottom:`1px solid ${t.id===active?C.terra:"transparent"}`,marginBottom:-1,padding:".8rem 1.6rem",fontFamily:"'Jost',sans-serif",fontWeight:300,fontSize:".52rem",letterSpacing:".2em",textTransform:"uppercase",color:t.id===active?C.terra:C.textLt,cursor:"pointer",whiteSpace:"nowrap",transition:"color .25s"}}>{t.label}</button>
+          ))}
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:"1.4rem"}}>
+          {cur.cards.map((card,i)=>(
+            <div key={i} style={{background:C.white,border:`1px solid ${C.border}`,padding:"2.2rem 1.8rem",transition:"box-shadow .3s,transform .3s"}}
+              onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-4px)";e.currentTarget.style.boxShadow="0 16px 50px rgba(107,63,40,.1)";}}
+              onMouseLeave={e=>{e.currentTarget.style.transform="none";e.currentTarget.style.boxShadow="none";}}>
+              <div style={{width:38,height:38,borderRadius:"50%",background:C.terraDim,display:"flex",alignItems:"center",justifyContent:"center",fontSize:"1rem",marginBottom:"1rem"}}>{card.ico}</div>
+              <h4 style={{fontSize:".5rem",letterSpacing:".24em",textTransform:"uppercase",color:C.terra,marginBottom:".8rem",fontWeight:300}}>{card.t}</h4>
+              <p style={{fontSize:".84rem",lineHeight:1.95,color:C.textMd}}>{card.p}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+/* ─── LOGEMENTS ─── */
+function LogGallery({ logGal, onAdd, onRemove }) {
+  const [cur, setCur] = useState(0);
+  const total = logGal.length;
+  useEffect(() => { if (cur >= total && total > 0) setCur(total - 1); }, [total]);
+
+  const handleFiles = e => {
+    Array.from(e.target.files).forEach(f => {
+      const r = new FileReader(); r.onload = ev => onAdd(ev.target.result); r.readAsDataURL(f);
+    });
+    e.target.value = "";
+  };
+
+  return (
+    <div>
+      {/* Zone photos */}
+      <div style={{position:"relative",height:320,background:C.cream2,overflow:"hidden"}}>
+        {total === 0 ? (
+          <div style={{height:"100%",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:".8rem"}}>
+            <span style={{fontSize:"3rem",opacity:.4}}>🏡</span>
+            <p style={{fontSize:".84rem",color:C.textLt,textAlign:"center",lineHeight:1.7}}>
+              Aucune photo pour l'instant.<br/>
+              <span style={{fontSize:".78rem"}}>Ajoutez vos photos ci-dessous.</span>
+            </p>
+          </div>
+        ) : (
+          <>
+            {logGal.map((src,i)=>(
+              <img key={i} src={src} alt="" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover",opacity:i===cur?1:0,transition:"opacity .4s"}}/>
+            ))}
+            {/* Dots */}
+            <div style={{position:"absolute",bottom:12,left:"50%",transform:"translateX(-50%)",display:"flex",gap:5,zIndex:8}}>
+              {logGal.map((_,i)=>(
+                <button key={i} onClick={()=>setCur(i)} style={{width:i===cur?22:7,height:7,borderRadius:4,background:i===cur?"rgba(245,240,232,.95)":"rgba(245,240,232,.45)",border:"none",cursor:"pointer",transition:"all .3s",padding:0}}/>
+              ))}
+            </div>
+            {/* Prev / Next */}
+            {total>1&&<>
+              <button onClick={()=>setCur(i=>(i-1+total)%total)} style={{position:"absolute",left:10,top:"50%",transform:"translateY(-50%)",zIndex:8,width:36,height:36,borderRadius:"50%",background:"rgba(61,42,30,.5)",border:"1px solid rgba(245,240,232,.35)",color:C.white,fontSize:"1.3rem",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>‹</button>
+              <button onClick={()=>setCur(i=>(i+1)%total)} style={{position:"absolute",right:10,top:"50%",transform:"translateY(-50%)",zIndex:8,width:36,height:36,borderRadius:"50%",background:"rgba(61,42,30,.5)",border:"1px solid rgba(245,240,232,.35)",color:C.white,fontSize:"1.3rem",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>›</button>
+            </>}
+            {/* Compteur */}
+            <div style={{position:"absolute",top:10,left:12,zIndex:8,background:"rgba(61,42,30,.55)",color:"rgba(245,240,232,.92)",fontSize:".44rem",letterSpacing:".12em",padding:".22rem .6rem",backdropFilter:"blur(4px)"}}>{cur+1} / {total}</div>
+          </>
+        )}
+      </div>
+
+      {/* Barre de gestion des photos — toujours visible */}
+      <div style={{background:C.cream4,borderTop:`1px solid ${C.border}`,padding:"1rem 1.4rem",display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:".7rem"}}>
+        <div style={{display:"flex",alignItems:"center",gap:".7rem",flexWrap:"wrap"}}>
+          <span style={{fontSize:".46rem",letterSpacing:".22em",textTransform:"uppercase",color:C.textMd}}>
+            {total === 0 ? "Aucune photo" : `${total} photo${total>1?"s":""} · Photo ${cur+1} affichée`}
+          </span>
+          {total > 0 && (
+            <button onClick={()=>onRemove(cur)} style={{fontSize:".44rem",letterSpacing:".14em",textTransform:"uppercase",color:C.white,background:"rgba(158,74,40,.75)",border:"none",padding:".26rem .65rem",cursor:"pointer",transition:"background .2s"}}
+              onMouseEnter={e=>e.currentTarget.style.background="rgba(158,74,40,1)"}
+              onMouseLeave={e=>e.currentTarget.style.background="rgba(158,74,40,.75)"}>
+              ✕ Retirer cette photo
+            </button>
+          )}
+        </div>
+        {total < LOG_GAL_MAX && (
+          <label style={{display:"inline-flex",alignItems:"center",gap:".45rem",padding:".52rem 1.2rem",background:C.terra,color:C.white,fontSize:".46rem",letterSpacing:".2em",textTransform:"uppercase",cursor:"pointer",transition:"background .25s",position:"relative",flexShrink:0}}
+            onMouseEnter={e=>e.currentTarget.style.background=C.terraDk}
+            onMouseLeave={e=>e.currentTarget.style.background=C.terra}>
+            <span style={{fontSize:14}}>📷</span>
+            Ajouter des photos ({total}/{LOG_GAL_MAX})
+            <input type="file" accept="image/*" multiple onChange={handleFiles} style={{position:"absolute",inset:0,opacity:0,cursor:"pointer",fontSize:0}}/>
+          </label>
+        )}
+        {total >= LOG_GAL_MAX && (
+          <span style={{fontSize:".44rem",letterSpacing:".16em",textTransform:"uppercase",color:C.textLt}}>Galerie complète ({LOG_GAL_MAX}/{LOG_GAL_MAX})</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const QUARTIERS=["Riviera 1","Riviera 2","Riviera 3","Riviera 4","Riviera Golf","Riviera Palmeraie","Riviera Bonoumin","Riviera Faya","Deux-Plateaux"];
+const HOTELS=[{n:"Sofitel Abidjan Hôtel Ivoire",s:"Luxe · Cocody"},{n:"La Maison Palmier",s:"Charme · Cocody"},{n:"Villa Mia",s:"Maison d'hôtes · Riviera"},{n:"Villa Oasis Abidjan",s:"Boutique · Riviera"},{n:"Lepic Villa Hotel",s:"Élégance · Plateau"}];
+
+const Logements = ({ em, data, onUpdate, logGal, onAddPhoto, onRemovePhoto }) => {
+  const [mode,setMode]=useState("entier");
+  return (
+    <section id="logements" style={{padding:"5.5rem 2rem",background:C.cream2}}>
+      <div style={{maxWidth:1080,margin:"0 auto"}}>
+        <SecH eye="Hébergement" title="Logement Proposé"/>
+        {/* ─── Logement unique ─── */}
+        <div style={{background:C.white,border:`1px solid ${C.border}`,overflow:"hidden",marginBottom:"2.5rem",boxShadow:"0 4px 30px rgba(107,63,40,.06)"}}>
+          <LogGallery logGal={logGal} onAdd={onAddPhoto} onRemove={onRemovePhoto}/>
+          <div style={{padding:"2.2rem 2.4rem"}}>
+            <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",flexWrap:"wrap",gap:"1rem",marginBottom:"1rem"}}>
+              <div>
+                <Tx k="l1_n" em={em} data={data} onUpdate={onUpdate} tag="h3" style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"1.5rem",color:C.text,fontWeight:300,display:"block",marginBottom:".3rem"}}/>
+                <div style={{display:"flex",gap:".8rem",flexWrap:"wrap"}}>
+                  <Tx k="l1_loc" em={em} data={data} onUpdate={onUpdate} tag="span" style={{fontSize:".48rem",letterSpacing:".14em",textTransform:"uppercase",color:C.textLt}}/>
+                  <span style={{color:C.textLt}}>·</span>
+                  <Tx k="l1_cap" em={em} data={data} onUpdate={onUpdate} tag="span" style={{fontSize:".48rem",letterSpacing:".14em",textTransform:"uppercase",color:C.textLt}}/>
+                </div>
+              </div>
+              <div style={{display:"flex",border:`1px solid ${C.border}`,overflow:"hidden"}}>
+                {[["entier","🏠 Appartement entier"],["coloc","🤝 En coloc entre amis"]].map(([v,l])=>(
+                  <button key={v} onClick={()=>setMode(v)} style={{padding:".55rem 1.1rem",background:mode===v?C.terra:C.white,color:mode===v?C.white:C.textMd,border:"none",fontFamily:"'Jost',sans-serif",fontWeight:300,fontSize:".48rem",letterSpacing:".16em",textTransform:"uppercase",cursor:"pointer",transition:"all .25s"}}>{l}</button>
+                ))}
+              </div>
+            </div>
+            <Tx k="l1_d" em={em} data={data} onUpdate={onUpdate} tag="p" style={{fontSize:".88rem",lineHeight:1.9,color:C.textMd,display:"block",marginBottom:"1.2rem"}}/>
+            <div style={{padding:"1.1rem 1.4rem",background:mode==="coloc"?C.cream2:C.cream4,border:`1px solid ${C.border}`,marginBottom:"1.4rem"}}>
+              {mode==="entier" ? (
+                <div>
+                  <p style={{fontSize:".88rem",lineHeight:1.9,color:C.textMd,marginBottom:".9rem"}}>
+                    Vous êtes en groupe et vous voulez avoir l'appart' pour vous ? C'est parfait ! Prenez tout l'espace, installez-vous comme chez vous et profitez de la semaine entre proches.
+                  </p>
+                  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"1rem"}}>
+                    {[
+                      {type:"F4",fcfa:"150 000 FCFA",eur:"229 €",desc:"3 chambres · 6 personnes max"},
+                      {type:"F3",fcfa:"125 000 FCFA",eur:"190 €",desc:"2 chambres · 4 personnes max"},
+                    ].map(t=>(
+                      <div key={t.type} style={{background:C.white,border:`1px solid ${C.border}`,padding:"1rem 1.2rem"}}>
+                        <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",marginBottom:".3rem"}}>
+                          <span style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"1.3rem",color:C.text}}>{t.type}</span>
+                          <span style={{fontSize:".44rem",letterSpacing:".1em",textTransform:"uppercase",color:C.textLt}}>/ nuit</span>
+                        </div>
+                        <div style={{display:"flex",alignItems:"baseline",gap:".6rem",marginBottom:".3rem"}}>
+                          <span style={{fontFamily:"'Cormorant Garamond',serif",fontSize:"1.15rem",color:C.terra,fontWeight:300}}>{t.fcfa}</span>
+                          <span style={{fontSize:".75rem",color:C.textLt}}>· {t.eur}</span>
+                        </div>
+                        <span style={{fontSize:".72rem",color:C.textMd}}>{t.desc}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <p style={{fontSize:".88rem",lineHeight:1.9,color:C.textMd,marginBottom:".9rem"}}>
+                    Vous venez seul·e ou à deux et vous voulez partager l'appart' avec d'autres invités ? Super idée — ça permet de réduire les frais et surtout de passer la semaine en bonne compagnie !
+                  </p>
+                  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"1rem"}}>
+                    {[
+                      {type:"F4",fcfa:"150 000 FCFA",eur:"229 €",desc:"3 chambres · 6 personnes max"},
+                      {type:"F3",fcfa:"125 000 FCFA",eur:"190 €",desc:"2 chambres · 4 personnes max"},
+                    ].map(t=>(
+                      <div key={t.type} style={{background:C.white,border:`1px solid ${C.border}`,padding:"1rem 1.2rem"}}>
+                        <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",marginBottom:".3rem"}}>
+                          <span style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"1.3rem",color:C.text}}>{t.type}</span>
+                          <span style={{fontSize:".44rem",letterSpacing:".1em",textTransform:"uppercase",color:C.textLt}}>/ nuit</span>
+                        </div>
+                        <div style={{display:"flex",alignItems:"baseline",gap:".6rem",marginBottom:".3rem"}}>
+                          <span style={{fontFamily:"'Cormorant Garamond',serif",fontSize:"1.15rem",color:C.terra,fontWeight:300}}>{t.fcfa}</span>
+                          <span style={{fontSize:".75rem",color:C.textLt}}>· {t.eur}</span>
+                        </div>
+                        <span style={{fontSize:".72rem",color:C.textMd}}>{t.desc}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:".8rem",marginBottom:".8rem"}}>
+              {[["Prénom & Nom","text","Jean Dupont"],["Email","email","jean@email.com"]].map(([l,t,ph])=>(
+                <div key={l}><label style={{display:"block",fontSize:".44rem",letterSpacing:".16em",textTransform:"uppercase",color:C.textLt,marginBottom:".3rem"}}>{l}</label><input type={t} placeholder={ph} style={{width:"100%",padding:".52rem .75rem",background:C.cream,border:`1px solid ${C.border}`,fontFamily:"'Jost',sans-serif",fontWeight:300,fontSize:".84rem",color:C.text,outline:"none"}}/></div>
+              ))}
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:mode==="coloc"?"1fr 1fr":"1fr",gap:".8rem",marginBottom:"1rem"}}>
+              <div><label style={{display:"block",fontSize:".44rem",letterSpacing:".16em",textTransform:"uppercase",color:C.textLt,marginBottom:".3rem"}}>Personnes</label><select style={{width:"100%",padding:".52rem .75rem",background:C.cream,border:`1px solid ${C.border}`,fontFamily:"'Jost',sans-serif",fontWeight:300,fontSize:".84rem",color:C.text,outline:"none"}}>{["1","2","3","4","5+"].map(o=><option key={o}>{o}</option>)}</select></div>
+              {mode==="coloc"&&<div><label style={{display:"block",fontSize:".44rem",letterSpacing:".16em",textTransform:"uppercase",color:C.textLt,marginBottom:".3rem"}}>Préférence</label><select style={{width:"100%",padding:".52rem .75rem",background:C.cream,border:`1px solid ${C.border}`,fontFamily:"'Jost',sans-serif",fontWeight:300,fontSize:".84rem",color:C.text,outline:"none"}}><option>Chambre individuelle</option><option>Chambre partagée</option><option>Flexible</option></select></div>}
+            </div>
+            <button style={{width:"100%",padding:".72rem",background:C.terra,border:"none",fontFamily:"'Jost',sans-serif",fontWeight:300,fontSize:".5rem",letterSpacing:".24em",textTransform:"uppercase",color:C.white,cursor:"pointer"}} onMouseEnter={e=>e.currentTarget.style.background=C.terraDk} onMouseLeave={e=>e.currentTarget.style.background=C.terra}>
+              {mode==="entier"?"Je veux l'appart' entier ! →":"Je rejoins la coloc →"}
+            </button>
+          </div>
+        </div>
+
+        {/* ─── Autres options ─── */}
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"1.8rem"}}>
+          {/* Quartiers */}
+          <div style={{background:C.white,border:`1px solid ${C.border}`,padding:"2rem"}}>
+            <div style={{display:"flex",alignItems:"center",gap:".8rem",marginBottom:"1.2rem",paddingBottom:"1rem",borderBottom:`1px solid ${C.border}`}}>
+              <span style={{fontSize:"1.3rem"}}>📍</span>
+              <div>
+                <h3 style={{fontFamily:"'Cormorant Garamond',serif",fontWeight:300,fontSize:"1.2rem",color:C.text,lineHeight:1.2}}>Quartiers conseillés</h3>
+                <span style={{fontSize:".44rem",letterSpacing:".2em",textTransform:"uppercase",color:C.terra,display:"block"}}>Cherchez sur Airbnb ou</span>
+              </div>
+            </div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:".45rem",marginBottom:"1.2rem"}}>
+              {QUARTIERS.map(q=><span key={q} style={{fontSize:".78rem",color:C.text,background:C.cream2,border:`1px solid ${C.border}`,padding:".28rem .75rem"}}>{q}</span>)}
+            </div>
+            <div style={{display:"flex",gap:".7rem"}}>
+              {[["🏠 Airbnb","https://airbnb.com"],["🏨","https://booking.com"]].map(([l,u])=>(
+                <a key={l} href={u} target="_blank" rel="noreferrer" style={{flex:1,display:"block",padding:".55rem",textAlign:"center",background:C.terra,color:C.white,textDecoration:"none",fontSize:".46rem",letterSpacing:".18em",textTransform:"uppercase",transition:"background .25s"}} onMouseEnter={e=>e.currentTarget.style.background=C.terraDk} onMouseLeave={e=>e.currentTarget.style.background=C.terra}>{l.includes("Airbnb")?"Airbnb":"Booking"}</a>
+              ))}
+            </div>
+          </div>
+          {/* Hôtels */}
+          <div style={{background:C.white,border:`1px solid ${C.border}`,padding:"2rem"}}>
+            <div style={{display:"flex",alignItems:"center",gap:".8rem",marginBottom:"1.2rem",paddingBottom:"1rem",borderBottom:`1px solid ${C.border}`}}>
+              <span style={{fontSize:"1.3rem"}}>🏨</span>
+              <div>
+                <h3 style={{fontFamily:"'Cormorant Garamond',serif",fontWeight:300,fontSize:"1.2rem",color:C.text,lineHeight:1.2}}>Hôtels recommandés</h3>
+                <span style={{fontSize:".44rem",letterSpacing:".2em",textTransform:"uppercase",color:C.terra,display:"block"}}>Sélection dans les zones conseillées</span>
+              </div>
+            </div>
+            {HOTELS.map((h,i)=>(
+              <div key={i} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:".62rem 0",borderBottom:i<HOTELS.length-1?`1px solid rgba(107,63,40,.05)`:"none"}}>
+                <div style={{display:"flex",alignItems:"center",gap:".65rem"}}>
+                  <div style={{width:6,height:6,borderRadius:"50%",background:C.terraLt,flexShrink:0}}/>
+                  <span style={{fontSize:".84rem",color:C.text}}>{h.n}</span>
+                </div>
+                <span style={{fontSize:".68rem",color:C.textLt,fontStyle:"italic",marginLeft:".5rem",flexShrink:0}}>{h.s}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+/* ─── PROGRAMME ─── */
+const PROG=[
+  {day:"Sam",num:13,tag:"Arrivée",tk:"p0_t",dk:"p0_d",sp:false,acts:["✈ Arrivées","🏨 Check-in"]},
+  {day:"Dim",num:14,tag:"Jour 1",tk:"p1_t",dk:"p1_d",sp:false,acts:["🍽 7 000 FCFA","🏊 Piscine"]},
+  {day:"Lun",num:15,tag:"Jour 2",tk:"p2_t",dk:"p2_d",sp:false,acts:["🌊 Lagune","🍽 Repas inclus"]},
+  {day:"Mar",num:16,tag:"Jour 3",tk:"p3_t",dk:"p3_d",sp:false,acts:["🚵 VTT","🍷 Dîner"]},
+  {day:"Mer",num:17,tag:"Jour 4",tk:"p4_t",dk:"p4_d",sp:false,acts:["🎨 Adinkra","🏛 UNESCO"]},
+  {day:"Jeu",num:18,tag:"✦ Le Grand Jour",tk:"p5_t",dk:"p5_d",sp:true,acts:["🌸 Cérémonie","🥂 Cocktail","🎶 Soirée"]},
+  {day:"Ven",num:19,tag:"Jour 6",tk:"p6_t",dk:"p6_d",sp:false,acts:["🏖 Plage","🏄 Jet-ski"]},
+  {day:"Sam",num:20,tag:"Jour 7",tk:"p7_t",dk:"p7_d",sp:false,acts:["🛍 Marché","💃 Soirée"]},
+  {day:"Dim",num:21,tag:"Au revoir",tk:"p8_t",dk:"p8_d",sp:false,acts:["✈ Départs","🍲 Foutou"]},
+];
+const Programme = ({ em, data, onUpdate }) => (
+  <section id="programme" style={{padding:"5.5rem 2rem",background:C.cream3,position:"relative",overflow:"hidden"}}>
+    <div style={{position:"absolute",top:"2rem",left:"-2rem",fontFamily:"'Cormorant Garamond',serif",fontSize:"8rem",fontWeight:600,color:"rgba(107,63,40,.035)",lineHeight:1,pointerEvents:"none",userSelect:"none",whiteSpace:"nowrap"}}>PROGRAMME</div>
+    <div style={{maxWidth:1080,margin:"0 auto"}}>
+      <SecH eye="La semaine ensemble" title="Programme"/>
+      <div style={{maxWidth:820,margin:"0 auto",position:"relative"}}>
+        <div style={{position:"absolute",left:88,top:0,bottom:0,width:1,background:`linear-gradient(to bottom,transparent,${C.sandLt} 5%,${C.sandLt} 95%,transparent)`}}/>
+        {PROG.map((p,i)=>(
+          <div key={i} style={{display:"grid",gridTemplateColumns:"88px 1fr",position:"relative"}}>
+            <div style={{padding:"2rem 1.8rem 2rem 0",textAlign:"right",position:"relative"}}>
+              <div style={{position:"absolute",right:-5,top:"2.8rem",width:10,height:10,borderRadius:"50%",background:p.sp?C.terra:C.cream3,border:`1.5px solid ${p.sp?C.terra:C.sandLt}`,boxShadow:p.sp?`0 0 0 4px ${C.terraDim}`:"none"}}/>
+              <span style={{fontSize:".44rem",letterSpacing:".18em",textTransform:"uppercase",color:C.textLt,display:"block"}}>{p.day}</span>
+              <span style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"1.65rem",color:p.sp?C.terra:C.textLt,lineHeight:1.1,display:"block"}}>{p.num}</span>
+              <span style={{fontSize:".42rem",letterSpacing:".12em",textTransform:"uppercase",color:C.textLt}}>Fév</span>
+            </div>
+            <div style={{padding:"2rem 0 2rem 2.2rem",borderTop:`1px solid ${C.border2}`,borderBottom:i===PROG.length-1?`1px solid ${C.border2}`:"none"}}>
+              <span style={{display:"inline-block",marginBottom:".5rem",fontSize:".42rem",letterSpacing:".2em",textTransform:"uppercase",color:p.sp?C.terra:C.textLt,background:p.sp?C.terraDim:"none",padding:p.sp?".18rem .55rem":"0"}}>{p.tag}</span>
+              <Tx k={p.tk} em={em} data={data} onUpdate={onUpdate} tag="h3" style={{fontFamily:"'Cormorant Garamond',serif",fontWeight:300,fontSize:"1.2rem",letterSpacing:".04em",color:C.text,marginBottom:".7rem",lineHeight:1.3,display:"block"}}/>
+              <Tx k={p.dk} em={em} data={data} onUpdate={onUpdate} tag="p" style={{fontSize:".83rem",lineHeight:1.9,color:C.textMd,display:"block",marginBottom:".6rem"}}/>
+              {p.sp && (
+                <a href="https://coucoue-lodge.com/" target="_blank" rel="noreferrer"
+                  style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"1rem",marginBottom:".9rem",padding:"1rem 1.3rem",background:C.cream4,border:`1px solid ${C.terra}`,textDecoration:"none",transition:"background .25s"}}
+                  onMouseEnter={e=>e.currentTarget.style.background=C.cream2}
+                  onMouseLeave={e=>e.currentTarget.style.background=C.cream4}>
+                  <div style={{display:"flex",alignItems:"center",gap:".9rem"}}>
+                    <span style={{fontSize:"1.5rem",flexShrink:0}}>🌴</span>
+                    <div>
+                      <span style={{display:"block",fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"1.1rem",color:C.text,lineHeight:1.2}}>Coucoue Lodge</span>
+                      <span style={{display:"block",fontSize:".46rem",letterSpacing:".18em",textTransform:"uppercase",color:C.terra,marginTop:".2rem"}}>Nuit du 18 février · Notre recommandation</span>
+                      <span style={{display:"block",fontSize:".78rem",color:C.textMd,marginTop:".25rem"}}>Réservez votre chambre directement sur place — à deux pas de la Villa des Amours.</span>
+                    </div>
+                  </div>
+                  <span style={{flexShrink:0,fontSize:".46rem",letterSpacing:".18em",textTransform:"uppercase",color:C.terra,borderBottom:`1px solid ${C.terraDim}`,paddingBottom:1,whiteSpace:"nowrap"}}>Réserver →</span>
+                </a>
+              )}
+              <div style={{display:"flex",gap:".4rem",flexWrap:"wrap"}}>
+                {p.acts.map((a,j)=><span key={j} style={{fontSize:".44rem",letterSpacing:".1em",textTransform:"uppercase",color:C.textLt,background:C.cream2,border:`1px solid ${C.border}`,padding:".18rem .55rem"}}>{a}</span>)}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+);
+
+/* ─── PRATIQUE ─── */
+const Pratique = () => (
+  <div style={{padding:"3.5rem 2rem",background:C.cream4,borderTop:`1px solid ${C.border}`,borderBottom:`1px solid ${C.border}`}}>
+    <div style={{maxWidth:1080,margin:"0 auto"}}>
+      <p style={{fontSize:".5rem",letterSpacing:".4em",textTransform:"uppercase",color:C.terra,textAlign:"center",marginBottom:"2rem"}}>À retenir absolument</p>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:"1rem"}}>
+        {[["💉","Vaccins","Fièvre Jaune obligatoire + antipaludéen"],["✈️","Vols","Réservez 6 à 3 mois avant"],["💳","Argent","Revolut / Wise + liquide euros"],["🛂","Visa","E-visa snedai.com/e-visa"],["🌡️","Climat","25–33 °C, saison sèche"],["🚗","Transport","App Yango à Abidjan"]].map(([ico,t,p],i)=>(
+          <div key={i} style={{textAlign:"center",padding:"1.2rem .8rem"}}>
+            <span style={{fontSize:"1.5rem",display:"block",marginBottom:".6rem"}}>{ico}</span>
+            <h4 style={{fontSize:".5rem",letterSpacing:".22em",textTransform:"uppercase",color:C.terra,marginBottom:".5rem",fontWeight:300}}>{t}</h4>
+            <p style={{fontSize:".78rem",lineHeight:1.75,color:C.textMd}}>{p}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+);
+
+/* ─── LE JOUR J ─── */
+const LeJour = ({ em, data, onUpdate }) => (
+  <section id="lejour" style={{padding:"5.5rem 2rem",background:C.cream,position:"relative",overflow:"hidden"}}>
+    <div style={{position:"absolute",right:"-3rem",top:"50%",transform:"translateY(-50%)",fontFamily:"'Cormorant Garamond',serif",fontSize:"28rem",fontWeight:600,color:"rgba(200,101,58,.038)",lineHeight:1,pointerEvents:"none",userSelect:"none"}}>J</div>
+    <div style={{maxWidth:1080,margin:"0 auto"}}>
+      <SecH eye="18 Février 2027" title="Le Jour J"/>
+      <div style={{background:C.terra,padding:"3.5rem 3rem",marginBottom:"2rem",display:"grid",gridTemplateColumns:"1fr auto",gap:"3rem",alignItems:"center",position:"relative",overflow:"hidden"}}>
+        <div style={{position:"absolute",inset:0,backgroundImage:"radial-gradient(circle,rgba(255,255,255,.04) 1px,transparent 1px)",backgroundSize:"18px 18px"}}/>
+        <div style={{position:"relative",zIndex:1}}>
+          <span style={{fontSize:".5rem",letterSpacing:".36em",textTransform:"uppercase",color:"rgba(245,240,232,.62)",display:"block",marginBottom:".7rem"}}>Villa des Amours · Assinie</span>
+          <div style={{fontFamily:"'Cormorant Garamond',serif",fontWeight:300,fontSize:"clamp(1.9rem,3.8vw,3rem)",letterSpacing:".1em",textTransform:"uppercase",color:C.white,lineHeight:1.15,marginBottom:"1.1rem"}}>La Réception</div>
+          <Tx k="j_sub" em={em} data={data} onUpdate={onUpdate} tag="p" style={{fontSize:".84rem",lineHeight:1.9,color:"rgba(245,240,232,.75)",display:"block"}}/>
+        </div>
+        <div style={{position:"relative",zIndex:1}}>
+          <svg viewBox="0 0 140 180" fill="none" width="110">
+            <path d="M70 175 C69 145 67 112 66 88 C65 62 68 42 73 20" stroke="rgba(245,240,232,.55)" strokeWidth="1.8" fill="none" strokeLinecap="round"/>
+            <path d="M70 130 C48 114 14 98 -8 88 C16 100 50 116 70 130Z" fill="rgba(245,240,232,.38)"/>
+            <path d="M70 130 C92 114 126 98 148 88 C124 100 90 116 70 130Z" fill="rgba(245,240,232,.32)"/>
+            <path d="M73 20 C80 4 92 -12 108 -22" stroke="rgba(245,240,232,.45)" strokeWidth="1.6" fill="none"/>
+            <path d="M87 -4 C102 -24 126 -34 144 -42 C124 -26 100 -14 87 -4Z" fill="rgba(245,240,232,.6)"/>
+            <path d="M81 8 C85 -6 83 -16 79 -26" stroke="rgba(245,240,232,.5)" strokeWidth="5" strokeLinecap="round" fill="none"/>
+          </svg>
+        </div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"1.4rem",marginBottom:"1.4rem"}}>
+        {[{tk:"j_p1_t",dk:"j_p1_d",eye:"Lieu de réception"},{tk:"j_p2_t",dk:"j_p2_d",eye:"Tenue requise"}].map((panel,i)=>(
+          <div key={i} style={{background:C.white,border:`1px solid ${C.border}`,padding:"2.2rem 2rem",position:"relative",overflow:"hidden"}}>
+            <span style={{fontSize:".46rem",letterSpacing:".26em",textTransform:"uppercase",color:C.terra,display:"block",marginBottom:".8rem"}}>{panel.eye}</span>
+            <Tx k={panel.tk} em={em} data={data} onUpdate={onUpdate} tag="h3" style={{fontFamily:"'Cormorant Garamond',serif",fontWeight:300,fontSize:"1.25rem",color:C.text,marginBottom:".7rem",lineHeight:1.25,display:"block"}}/>
+            <Tx k={panel.dk} em={em} data={data} onUpdate={onUpdate} tag="p" style={{fontSize:".83rem",lineHeight:1.9,color:C.textMd,display:"block"}}/>
+          </div>
+        ))}
+        {/* Coucoue Lodge — nuit du 18 */}
+        <div style={{gridColumn:"span 2",background:C.cream4,border:`1.5px solid ${C.terra}`,padding:"1.6rem 2rem",display:"flex",alignItems:"center",justifyContent:"space-between",gap:"2rem",flexWrap:"wrap"}}>
+          <div style={{display:"flex",alignItems:"center",gap:"1.2rem"}}>
+            <span style={{fontSize:"2rem",flexShrink:0}}>🌴</span>
+            <div>
+              <span style={{display:"block",fontSize:".46rem",letterSpacing:".3em",textTransform:"uppercase",color:C.terra,marginBottom:".4rem"}}>Où dormir le soir du 18 ?</span>
+              <span style={{display:"block",fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"1.4rem",color:C.text,lineHeight:1.2,marginBottom:".4rem"}}>Coucoue Lodge — Assinie</span>
+              <span style={{display:"block",fontSize:".84rem",color:C.textMd,lineHeight:1.7}}>On vous conseille chaudement de réserver une nuit au Coucoue Lodge — c'est à deux pas du lieu de réception, au bord de la mer. Comme ça, pas de stress pour rentrer le soir, et vous profitez jusqu'au bout !</span>
+            </div>
+          </div>
+          <a href="https://coucoue-lodge.com/" target="_blank" rel="noreferrer"
+            style={{flexShrink:0,display:"inline-flex",alignItems:"center",gap:".5rem",padding:".75rem 1.8rem",background:C.terra,color:C.white,textDecoration:"none",fontSize:".5rem",letterSpacing:".22em",textTransform:"uppercase",transition:"background .25s",whiteSpace:"nowrap"}}
+            onMouseEnter={e=>e.currentTarget.style.background=C.terraDk}
+            onMouseLeave={e=>e.currentTarget.style.background=C.terra}>
+            Voir le lodge →
+          </a>
+        </div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",border:`1px solid ${C.border}`,background:C.white}}>
+        {[{ico:"💐",n:"16h",t:"Cérémonie",p:"Villa des Amours"},{ico:"🥂",n:"18h",t:"Cocktail",p:"Plein air"},{ico:"🍽",n:"20h",t:"Dîner",p:"Buffet ivoirien"},{ico:"🎶",n:"22h",t:"Soirée",p:"Dansante"}].map((s,i)=>(
+          <div key={i} style={{padding:"2.2rem 1.2rem",textAlign:"center",borderRight:i<3?`1px solid ${C.border}`:"none",transition:"background .3s"}}
+            onMouseEnter={e=>e.currentTarget.style.background=C.cream2} onMouseLeave={e=>e.currentTarget.style.background=C.white}>
+            <span style={{fontSize:"1.5rem",display:"block",marginBottom:".6rem"}}>{s.ico}</span>
+            <div style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"1.5rem",color:C.terraDim,lineHeight:1,marginBottom:".4rem"}}>{s.n}</div>
+            <h4 style={{fontSize:".48rem",letterSpacing:".2em",textTransform:"uppercase",color:C.text,marginBottom:".35rem",fontWeight:300}}>{s.t}</h4>
+            <p style={{fontSize:".72rem",lineHeight:1.65,color:C.textMd}}>{s.p}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+);
+
+/* ─── BONS PLANS ─── */
+const PLANS=[
+  {ico:"🍽",t:"Restaurants $$$",sub:"Tables gastronomiques",items:[
+    ["Namaa","Cuisine raffinée"],
+    ["Le Méchoui","Libanais · Cocody"],
+    ["Palais Wia Liva","11e étage · Novotel"],
+  ]},
+  {ico:"🍜",t:"Restaurants $$",sub:"Bonnes adresses",items:[
+    ["Marouche","Libanais"],
+    ["Maison Kayser","Boulangerie française"],
+  ]},
+  {ico:"🥘",t:"Restaurants $",sub:"Saveurs locales & street food",items:[
+    ["Texas Grillz","Grillades"],
+    ["Allocodrome de Cocody","Alloco & grillades"],
+    ["Chez Tantie Alice","Cuisine ivoirienne"],
+    ["Chez Miss Zahoui","Cuisine ivoirienne"],
+    ["Chez Tantie Aba","Cuisine ivoirienne"],
+    ["Allocodrome Riviera 2","Alloco & grillades"],
+    ["Blockhauss","Ambiance locale"],
+  ]},
+  {ico:"☕",t:"Coffee Shops",sub:"Pause café & pâtisserie",items:[
+    ["Pâtisserie Naël Taan","Pâtisserie orientale"],
+    ["Café Continent","Café & snacking"],
+    ["Second Cup","Coffee shop"],
+    ["Casa60","Café lounge"],
+  ]},
+  {ico:"🍹",t:"Où boire un verre ?",sub:"Bars & rooftops",items:[
+    ["Le Noom","Bar lounge"],
+    ["Eden Skybar","Rooftop · Vue panoramique"],
+    ["The Jungle","Bar ambiance tropicale"],
+  ]},
+  {ico:"🌿",t:"Activités",sub:"Découverte",items:[
+    ["Domaine Bini","Lagune"],
+    ["Parc du Banco","Forêt équatoriale"],
+    ["Coucoue Lodge","Assinie"],
+    ["Piscine Ivoire","7 000 FCFA"],
+  ]},
+  {ico:"🛍",t:"Shopping",sub:"Souvenirs",items:[
+    ["Marché Cocody","Artisanat"],
+    ["Atelier Adinkra","Pagne"],
+    ["Centre Artisanal","Treichville"],
+    ["Grand-Bassam","UNESCO"],
+  ]},
+];
+const BonsPlans = () => (
+  <section id="bonsplans" style={{padding:"5.5rem 2rem",background:C.cream2,position:"relative",overflow:"hidden"}}>
+    <div style={{position:"absolute",bottom:"-1rem",right:"-1rem",fontFamily:"'Cormorant Garamond',serif",fontSize:"9rem",fontWeight:600,color:"rgba(107,63,40,.035)",lineHeight:1,pointerEvents:"none",userSelect:"none"}}>ABIDJAN</div>
+    <div style={{maxWidth:1080,margin:"0 auto"}}>
+      <SecH eye="Abidjan & Assinie" title="Bons Plans"/>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(280px,1fr))",gap:"1.4rem"}}>
+        {PLANS.map((cat,i)=>(
+          <div key={i} style={{background:C.white,border:`1px solid ${C.border}`,overflow:"hidden",transition:"box-shadow .3s,transform .3s"}}
+            onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-3px)";e.currentTarget.style.boxShadow="0 12px 40px rgba(107,63,40,.1)";}}
+            onMouseLeave={e=>{e.currentTarget.style.transform="none";e.currentTarget.style.boxShadow="none";}}>
+            <div style={{padding:"1.3rem 1.7rem",borderBottom:`1px solid ${C.border}`,display:"flex",alignItems:"center",gap:".9rem"}}>
+              <span style={{fontSize:"1.3rem"}}>{cat.ico}</span>
+              <div>
+                <div style={{fontFamily:"'Cormorant Garamond',serif",fontWeight:300,fontSize:"1.1rem",color:C.text}}>{cat.t}</div>
+                <span style={{fontSize:".46rem",letterSpacing:".2em",textTransform:"uppercase",color:C.terra,display:"block"}}>{cat.sub}</span>
+              </div>
+            </div>
+            <div style={{padding:"1rem 1.7rem"}}>
+              {cat.items.map(([name,note],j)=>(
+                <div key={j} style={{display:"flex",alignItems:"center",gap:".6rem",padding:".45rem 0",borderBottom:j<cat.items.length-1?`1px solid rgba(107,63,40,.05)`:"none"}}>
+                  <div style={{width:5,height:5,borderRadius:"50%",background:C.sandLt,flexShrink:0}}/>
+                  <span style={{fontSize:".85rem",color:C.text,flex:1}}>{name}</span>
+                  <span style={{fontSize:".7rem",color:C.textLt,fontStyle:"italic"}}>{note}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+);
+
+/* ─── FORMULAIRE RSVP lié à tryetjs10@gmail.com ─── */
+function RsvpForm() {
+  const [fields, setFields] = useState({prenom:"",nom:"",email:"",tel:"",personnes:"1",regime:"Aucune restriction",message:""});
+  const [sent, setSent] = useState(false);
+  const set = (k,v) => setFields(p=>({...p,[k]:v}));
+  const submit = () => {
+    const body = `RSVP — Renouvellement de vœux Jean-Seb & Trypheine\n\n` +
+      `Prénom : ${fields.prenom}\nNom : ${fields.nom}\nEmail : ${fields.email}\nTéléphone : ${fields.tel}\n` +
+      `Personnes : ${fields.personnes}\nRégime : ${fields.regime}\nMessage : ${fields.message}`;
+    window.location.href = `mailto:tryetjs10@gmail.com?subject=RSVP%20-%20${encodeURIComponent(fields.prenom+' '+fields.nom)}&body=${encodeURIComponent(body)}`;
+    setSent(true);
+  };
+  const inp = {width:"100%",padding:".58rem .85rem",background:"rgba(245,240,232,.07)",border:"1px solid rgba(245,240,232,.18)",fontFamily:"'Jost',sans-serif",fontWeight:300,fontSize:".85rem",color:"#fdfcf9",outline:"none"};
+  const lbl = {display:"block",fontSize:".44rem",letterSpacing:".16em",textTransform:"uppercase",color:"rgba(245,240,232,.52)",marginBottom:".3rem"};
+  if (sent) return (
+    <div style={{textAlign:"center",padding:"2rem 1rem"}}>
+      <span style={{fontSize:"2.5rem",display:"block",marginBottom:".8rem"}}>💌</span>
+      <p style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"1.2rem",color:"#fdfcf9",marginBottom:".5rem"}}>Merci, votre messagerie s'est ouverte !</p>
+      <p style={{fontSize:".78rem",color:"rgba(245,240,232,.65)"}}>Envoyez l'email pré-rempli pour confirmer votre présence.</p>
+      <button onClick={()=>setSent(false)} style={{marginTop:"1rem",background:"none",border:"1px solid rgba(245,240,232,.3)",color:"rgba(245,240,232,.7)",fontSize:".46rem",letterSpacing:".18em",textTransform:"uppercase",padding:".5rem 1rem",cursor:"pointer"}}>Modifier</button>
+    </div>
+  );
+  return (
+    <div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:".7rem",marginBottom:".7rem"}}>
+        {[["Prénom","prenom","text","Prénom"],["Nom","nom","text","Nom"]].map(([l,k,t,ph])=>(
+          <div key={k}><label style={lbl}>{l}</label><input type={t} placeholder={ph} value={fields[k]} onChange={e=>set(k,e.target.value)} style={inp}/></div>
+        ))}
+      </div>
+      <div style={{marginBottom:".7rem"}}><label style={lbl}>Email</label><input type="email" placeholder="votre@email.com" value={fields.email} onChange={e=>set("email",e.target.value)} style={inp}/></div>
+      <div style={{marginBottom:".7rem"}}><label style={lbl}>Téléphone / WhatsApp</label><input type="tel" placeholder="+33 6 XX XX XX XX" value={fields.tel} onChange={e=>set("tel",e.target.value)} style={inp}/></div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:".7rem",marginBottom:".7rem"}}>
+        <div><label style={lbl}>Personnes</label>
+          <select value={fields.personnes} onChange={e=>set("personnes",e.target.value)} style={inp}>
+            {["1","2","3","4","5+"].map(o=><option key={o} style={{background:"#9e4a28"}}>{o}</option>)}
+          </select>
+        </div>
+        <div><label style={lbl}>Régime alimentaire</label>
+          <select value={fields.regime} onChange={e=>set("regime",e.target.value)} style={inp}>
+            {["Aucune restriction","Végétarien","Halal","Casher","Allergie (préciser)"].map(o=><option key={o} style={{background:"#9e4a28"}}>{o}</option>)}
+          </select>
+        </div>
+      </div>
+      <div style={{marginBottom:".85rem"}}><label style={lbl}>Message (optionnel)</label>
+        <textarea placeholder="Un message pour nous ? On est tout ouïe 😊" rows={3} value={fields.message} onChange={e=>set("message",e.target.value)} style={{...inp,resize:"vertical"}}/>
+      </div>
+      <button onClick={submit} disabled={!fields.prenom||!fields.nom} style={{width:"100%",padding:".82rem",background:(!fields.prenom||!fields.nom)?"rgba(245,240,232,.2)":C.white,border:"none",fontFamily:"'Jost',sans-serif",fontWeight:300,fontSize:".5rem",letterSpacing:".26em",textTransform:"uppercase",color:(!fields.prenom||!fields.nom)?"rgba(245,240,232,.4)":C.terra,cursor:(!fields.prenom||!fields.nom)?"not-allowed":"pointer",transition:"all .25s"}}>
+        Confirmer ma présence →
+      </button>
+    </div>
+  );
+}
+
+/* ─── CAGNOTTE ─── */
+const Cagnotte = () => (
+  <section id="cagnotte" style={{padding:"5.5rem 2rem",background:C.cream,position:"relative",overflow:"hidden"}}>
+    {/* Grand décor de fond */}
+    <div style={{position:"absolute",bottom:"-2rem",right:"-3rem",fontFamily:"'Cormorant Garamond',serif",fontSize:"18rem",fontWeight:600,color:"rgba(200,101,58,.04)",lineHeight:1,pointerEvents:"none",userSelect:"none"}}>✈</div>
+    <div style={{maxWidth:780,margin:"0 auto",position:"relative",zIndex:1}}>
+      <SecH eye="Un cadeau qui nous touche" title="Notre Cagnotte"/>
+
+      {/* Carte principale */}
+      <div style={{background:C.white,border:`1px solid ${C.border}`,overflow:"hidden",boxShadow:"0 8px 40px rgba(107,63,40,.08)"}}>
+
+        {/* Bandeau supérieur illustré */}
+        <div style={{background:C.terra,padding:"3rem 3rem 2.5rem",position:"relative",overflow:"hidden",textAlign:"center"}}>
+          <div style={{position:"absolute",inset:0,backgroundImage:"radial-gradient(circle,rgba(255,255,255,.05) 1px,transparent 1px)",backgroundSize:"20px 20px"}}/>
+          {/* Strelitzias déco */}
+          <svg style={{position:"absolute",bottom:-10,left:-20,width:200,opacity:.6,pointerEvents:"none"}} viewBox="-20 -220 200 240" overflow="visible">
+            <Strelitzia x={50} y={0} scale={1.1} angle={-10} opacity={1}/>
+            <Strelitzia x={90} y={0} scale={.85} angle={8} opacity={.85}/>
+            <path d="M50 0 C10 -25 -18 -12 -20 10 C2 -8 28 -18 50 0Z" fill="rgba(45,90,39,.6)"/>
+          </svg>
+          <svg style={{position:"absolute",bottom:-10,right:-20,width:180,opacity:.6,pointerEvents:"none",transform:"scaleX(-1)"}} viewBox="-20 -220 200 240" overflow="visible">
+            <Strelitzia x={50} y={0} scale={1} angle={-8} opacity={1}/>
+            <Strelitzia x={85} y={0} scale={.8} angle={10} opacity={.8}/>
+            <path d="M50 0 C10 -25 -18 -12 -20 10 C2 -8 28 -18 50 0Z" fill="rgba(45,90,39,.6)"/>
+          </svg>
+          <div style={{position:"relative",zIndex:1}}>
+            <span style={{fontSize:"2.8rem",display:"block",marginBottom:".6rem"}}>✈️</span>
+            <div style={{fontFamily:"'Cormorant Garamond',serif",fontWeight:300,fontSize:"clamp(1.6rem,3.5vw,2.4rem)",letterSpacing:".12em",textTransform:"uppercase",color:C.white,lineHeight:1.15,marginBottom:".5rem"}}>Philippines</div>
+            <span style={{fontSize:".5rem",letterSpacing:".35em",textTransform:"uppercase",color:"rgba(245,240,232,.65)"}}>Notre rêve de voyage · 2027</span>
+          </div>
+        </div>
+
+        {/* Corps du texte */}
+        <div style={{padding:"3rem 3.5rem"}}>
+          <p style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"1.25rem",lineHeight:1.8,color:C.textMd,textAlign:"center",marginBottom:"2rem"}}>
+            "Après 10 belles années ensemble, nous avons décidé de célébrer notre amour en renouvelant nos vœux."
+          </p>
+
+          <div style={{width:60,height:1,background:C.sandLt,margin:"0 auto 2rem"}}/>
+
+          <p style={{fontSize:".9rem",lineHeight:2,color:C.textMd,marginBottom:"1.2rem",textAlign:"center"}}>
+            Pour marquer ce moment important, nous rêvons de partir en voyage aux <strong style={{color:C.terra,fontWeight:400}}>Philippines</strong>, une destination qui nous fait rêver depuis longtemps.
+          </p>
+          <p style={{fontSize:".9rem",lineHeight:2,color:C.textMd,marginBottom:"1.2rem",textAlign:"center"}}>
+            Si vous souhaitez nous faire un cadeau, nous avons choisi de créer cette cagnotte pour nous aider à réaliser ce beau projet. Chaque participation, petite ou grande, contribuera à rendre ce voyage inoubliable.
+          </p>
+          <p style={{fontSize:".9rem",lineHeight:2,color:C.textMd,marginBottom:"2rem",textAlign:"center"}}>
+            Merci du fond du cœur pour votre présence, votre soutien et votre générosité ❤️<br/>
+            On a hâte de partager ce moment avec vous !
+          </p>
+
+          {/* Signature */}
+          <p style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"1.15rem",color:C.terra,textAlign:"center",marginBottom:"2.5rem"}}>
+            Avec amour, Jean-Seb & Trypheine
+          </p>
+
+          {/* Bouton cagnotte — lien à venir */}
+          <div style={{textAlign:"center"}}>
+            <div style={{display:"inline-block",border:`1px solid ${C.border}`,padding:"1.8rem 2.5rem",background:C.cream4,maxWidth:460,width:"100%"}}>
+              <span style={{fontSize:"1.6rem",display:"block",marginBottom:".6rem"}}>🔗</span>
+              <p style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"1.05rem",color:C.textMd,lineHeight:1.7,marginBottom:"1rem"}}>
+                Le lien de la cagnotte sera disponible sous peu.<br/>
+                <span style={{fontSize:".85rem"}}>Revenez bientôt sur cette page !</span>
+              </p>
+              <div style={{padding:".75rem 2rem",background:C.sandLt,border:`1px solid ${C.border}`,display:"inline-block",cursor:"not-allowed",opacity:.6}}>
+                <span style={{fontSize:".48rem",letterSpacing:".22em",textTransform:"uppercase",color:C.brown}}>Accéder à la cagnotte → bientôt disponible</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+);
+
+
+const RSVP = ({ em, data, onUpdate }) => (
+  <section id="rsvp" style={{padding:"5.5rem 2rem",background:C.terra,position:"relative",overflow:"hidden"}}>
+    <div style={{position:"absolute",inset:0,backgroundImage:"radial-gradient(circle,rgba(255,255,255,.04) 1px,transparent 1px)",backgroundSize:"22px 22px"}}/>
+    <div style={{maxWidth:1080,margin:"0 auto",position:"relative",zIndex:1}}>
+      <SecH eye="Confirmez votre présence" title="RSVP" dark/>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"3.5rem",alignItems:"start"}}>
+        <div>
+          <div style={{display:"inline-flex",alignItems:"center",gap:"1rem",border:"1px solid rgba(245,240,232,.22)",padding:".65rem 1.5rem",marginBottom:"1.6rem"}}>
+            <span style={{fontSize:".5rem",letterSpacing:".28em",textTransform:"uppercase",color:"rgba(245,240,232,.58)"}}>Date limite</span>
+            <Tx k="r_deadline" em={em} data={data} onUpdate={onUpdate} tag="strong" style={{fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"1.2rem",color:C.white,fontWeight:300}}/>
+          </div>
+          <Tx k="r_intro" em={em} data={data} onUpdate={onUpdate} tag="p" style={{fontSize:".88rem",lineHeight:1.95,color:"rgba(245,240,232,.78)",marginBottom:"1.8rem",display:"block"}}/>
+
+          {/* Bloc contact */}
+          <div style={{borderTop:"1px solid rgba(245,240,232,.15)",paddingTop:"1.4rem"}}>
+            <h4 style={{fontSize:".46rem",letterSpacing:".28em",textTransform:"uppercase",color:"rgba(245,240,232,.5)",marginBottom:"1rem"}}>Une question ? On est là !</h4>
+            {/* Email */}
+            <a href="mailto:tryetjs10@gmail.com" style={{display:"flex",alignItems:"center",gap:".9rem",padding:".85rem 1rem",background:"rgba(245,240,232,.08)",border:"1px solid rgba(245,240,232,.15)",marginBottom:".6rem",textDecoration:"none",transition:"background .25s"}}
+              onMouseEnter={e=>e.currentTarget.style.background="rgba(245,240,232,.14)"}
+              onMouseLeave={e=>e.currentTarget.style.background="rgba(245,240,232,.08)"}>
+              <span style={{fontSize:18,flexShrink:0}}>✉️</span>
+              <div>
+                <span style={{display:"block",fontSize:".44rem",letterSpacing:".18em",textTransform:"uppercase",color:"rgba(245,240,232,.5)",marginBottom:".2rem"}}>Email</span>
+                <span style={{fontSize:".88rem",color:"rgba(245,240,232,.9)",letterSpacing:".02em"}}>tryetjs10@gmail.com</span>
+              </div>
+            </a>
+            {/* WhatsApp */}
+            <div style={{display:"flex",alignItems:"center",gap:".9rem",padding:".85rem 1rem",background:"rgba(245,240,232,.08)",border:"1px solid rgba(245,240,232,.15)"}}>
+              <span style={{fontSize:18,flexShrink:0}}>📱</span>
+              <div>
+                <span style={{display:"block",fontSize:".44rem",letterSpacing:".18em",textTransform:"uppercase",color:"rgba(245,240,232,.5)",marginBottom:".2rem"}}>Téléphone & WhatsApp</span>
+                <span style={{fontSize:".88rem",color:"rgba(245,240,232,.9)"}}>Vous avez déjà nos numéros 😊</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style={{background:"rgba(245,240,232,.08)",border:"1px solid rgba(245,240,232,.15)",padding:"2.2rem"}}>
+          <h3 style={{fontFamily:"'Cormorant Garamond',serif",fontWeight:300,fontSize:"1.4rem",color:C.white,marginBottom:".4rem"}}>Confirmer ma présence</h3>
+          <p style={{fontSize:".78rem",color:"rgba(245,240,232,.5)",marginBottom:"1.4rem",letterSpacing:".02em"}}>Votre réponse sera envoyée à tryetjs10@gmail.com</p>
+          <RsvpForm/>
+        </div>
+      </div>
+    </div>
+  </section>
+);
+
+/* ─── FOOTER ─── */
+const Footer = ({ em, data, onUpdate }) => (
+  <footer style={{background:C.cream,borderTop:`1px solid ${C.border}`,position:"relative",overflow:"hidden"}}>
+    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",borderBottom:`1px solid ${C.border}`}}>
+      {[
+        {t:"Contact",rows:[{v:"✉️  tryetjs10@gmail.com"},{v:"📱  WhatsApp — vous avez nos numéros 😊"}]},
+        {t:"Lieu de réception",rows:[{k:"f_addr1"},{k:"f_addr2"},{k:"f_addr3"}]},
+        {t:"Liens utiles",rows:[{v:"snedai.com/e-visa →"},{v:"coucoue-lodge.com →"},{v:"Yango (App)"}]},
+      ].map((col,i)=>(
+        <div key={i} style={{padding:"2.5rem 2rem",borderLeft:i>0?`1px solid ${C.border}`:"none"}}>
+          <h4 style={{fontSize:".48rem",letterSpacing:".28em",textTransform:"uppercase",color:C.terra,marginBottom:".9rem",fontWeight:300}}>{col.t}</h4>
+          {col.rows.map((r,j)=>r.k
+            ? <Tx key={j} k={r.k} em={em} data={data} onUpdate={onUpdate} tag="p" style={{fontSize:".8rem",lineHeight:1.9,color:C.textMd,display:"block"}}/>
+            : <p key={j} style={{fontSize:".8rem",lineHeight:1.9,color:C.textMd}}>{r.v}</p>
+          )}
+        </div>
+      ))}
+    </div>
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"1.8rem 2.5rem"}}>
+      <div style={{fontFamily:"'Cormorant Garamond',serif",fontWeight:300,letterSpacing:".14em",textTransform:"uppercase",fontSize:"1.4rem",color:C.terra}}>
+        <Tx k="h_n1" em={em} data={data} onUpdate={onUpdate} style={{fontFamily:"inherit",color:"inherit",letterSpacing:"inherit",textTransform:"inherit",fontSize:"inherit"}}/>{" & "}
+        <Tx k="h_n2" em={em} data={data} onUpdate={onUpdate} style={{fontFamily:"inherit",color:"inherit",letterSpacing:"inherit",textTransform:"inherit",fontSize:"inherit"}}/>
+      </div>
+      <div style={{fontSize:".46rem",letterSpacing:".26em",textTransform:"uppercase",color:C.textLt}}>
+        <Tx k="h_date" em={em} data={data} onUpdate={onUpdate} style={{fontSize:"inherit",color:"inherit",letterSpacing:"inherit",textTransform:"inherit"}}/>
+        <span style={{color:C.terra}}> · ♥</span>
+      </div>
+    </div>
+  </footer>
+);
+
+/* ─── APP ─── */
+const EDIT_PWD = "JSeT2027";
+
+export default function App() {
+  const { data, imgs, logGal, ready, toast, update, updateImg, addLogPhoto, removeLogPhoto } = useStorage();
+  const [em, setEm] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [showPwd, setShowPwd] = useState(false);
+  const [pwdInput, setPwdInput] = useState("");
+  const [pwdError, setPwdError] = useState(false);
+
+  useEffect(() => {
+    const el = document.querySelector(".scroll-container") || window;
+    const h = () => setScrolled((el.scrollTop || window.scrollY) > 60);
+    el.addEventListener("scroll", h);
+    return () => el.removeEventListener("scroll", h);
+  }, []);
+
+  const handleFabClick = () => {
+    if (em) { setEm(false); return; }
+    setShowPwd(true); setPwdInput(""); setPwdError(false);
+  };
+
+  const handlePwdSubmit = () => {
+    if (pwdInput === EDIT_PWD) {
+      setEm(true); setShowPwd(false); setPwdInput("");
+    } else {
+      setPwdError(true);
+      setTimeout(() => setPwdError(false), 1800);
+    }
+  };
+
+  if (!ready) return (
+    <div style={{display:"flex",alignItems:"center",justifyContent:"center",height:"100vh",background:C.cream,fontFamily:"'Cormorant Garamond',serif",fontStyle:"italic",fontSize:"1.2rem",color:C.terra}}>
+      Chargement…
+    </div>
+  );
+
+  return (
+    <>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Jost:wght@200;300;400&display=swap');
+        *,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+        html{scroll-behavior:smooth;}
+        body{font-family:'Jost',sans-serif;font-weight:300;background:${C.cream};color:${C.text};overflow-x:hidden;}
+        [contenteditable="true"]:hover{outline:1.5px dashed rgba(200,101,58,.5)!important;background:rgba(200,101,58,.06)!important;}
+        [contenteditable="true"]:focus{outline:2px solid ${C.terra}!important;background:rgba(200,101,58,.07)!important;}
+      `}</style>
+
+      {/* BANNER MODE ÉDITION */}
+      {em && (
+        <div style={{position:"sticky",top:62,zIndex:850,background:C.terra,color:C.white,textAlign:"center",padding:".5rem",fontSize:".48rem",letterSpacing:".24em",textTransform:"uppercase"}}>
+          ✎ Mode édition actif — cliquez sur n'importe quel texte ou image pour le modifier
+        </div>
+      )}
+
+      <Nav scrolled={scrolled} em={em} data={data} onUpdate={update}/>
+      <Hero em={em} data={data} onUpdate={update} imgs={imgs} onImg={updateImg}/>
+      <Intro em={em} data={data} onUpdate={update}/>
+      <Histoire em={em} data={data} onUpdate={update} imgs={imgs} onImg={updateImg}/>
+      <Countdown data={data}/>
+      <Venir em={em} data={data} onUpdate={update}/>
+      <Logements em={em} data={data} onUpdate={update} logGal={logGal} onAddPhoto={addLogPhoto} onRemovePhoto={removeLogPhoto}/>
+      <Programme em={em} data={data} onUpdate={update}/>
+      <Pratique/>
+      <LeJour em={em} data={data} onUpdate={update}/>
+      <BonsPlans/>
+      <Cagnotte/>
+      <RSVP em={em} data={data} onUpdate={update}/>
+      <Footer em={em} data={data} onUpdate={update}/>
+
+      {/* FAB ÉDITION */}
+      <button onClick={handleFabClick} style={{
+        position:"fixed",bottom:"2.2rem",right:"2.2rem",zIndex:1000,
+        display:"flex",alignItems:"center",gap:".6rem",
+        padding:".85rem 1.6rem",
+        background: em ? C.terra : C.white,
+        border:`1px solid ${em ? C.terra : C.terraDim}`,
+        fontFamily:"'Jost',sans-serif",fontWeight:300,fontSize:".5rem",
+        letterSpacing:".22em",textTransform:"uppercase",
+        color: em ? C.white : C.terra,
+        cursor:"pointer",
+        boxShadow:"0 4px 24px rgba(107,63,40,.18)",
+        transition:"all .25s",
+      }}>
+        <span style={{fontSize:14}}>{em ? "✓" : "✎"}</span>
+        {em ? "Terminer l'édition" : "Modifier le site"}
+      </button>
+
+      {/* MODAL MOT DE PASSE */}
+      {showPwd && (
+        <div style={{position:"fixed",inset:0,zIndex:2000,background:"rgba(61,42,30,.55)",display:"flex",alignItems:"center",justifyContent:"center",padding:"1rem"}}
+          onClick={e=>{ if(e.target===e.currentTarget){ setShowPwd(false); setPwdInput(""); }}}>
+          <div style={{background:C.white,padding:"2.5rem 2.8rem",maxWidth:380,width:"100%",boxShadow:"0 20px 60px rgba(61,42,30,.25)"}}>
+            {/* Fleur déco */}
+            <div style={{textAlign:"center",marginBottom:"1.2rem"}}>
+              <span style={{fontSize:"1.8rem"}}>🌺</span>
+            </div>
+            <h3 style={{fontFamily:"'Cormorant Garamond',serif",fontWeight:300,fontSize:"1.4rem",color:C.text,textAlign:"center",marginBottom:".4rem",letterSpacing:".06em"}}>
+              Accès réservé
+            </h3>
+            <p style={{fontSize:".78rem",color:C.textLt,textAlign:"center",marginBottom:"1.8rem",letterSpacing:".03em"}}>
+              Entrez le mot de passe pour modifier le site
+            </p>
+            <input
+              type="password"
+              placeholder="Mot de passe"
+              value={pwdInput}
+              onChange={e=>{ setPwdInput(e.target.value); setPwdError(false); }}
+              onKeyDown={e=>{ if(e.key==="Enter") handlePwdSubmit(); if(e.key==="Escape"){ setShowPwd(false); setPwdInput(""); }}}
+              autoFocus
+              style={{
+                width:"100%",padding:".72rem 1rem",
+                border:`1.5px solid ${pwdError?"#e24b4a":C.border}`,
+                fontFamily:"'Jost',sans-serif",fontWeight:300,fontSize:".95rem",
+                color:C.text,background:C.cream,outline:"none",
+                marginBottom:".5rem",
+                transition:"border-color .25s",
+                textAlign:"center",letterSpacing:".15em",
+              }}
+            />
+            {pwdError && (
+              <p style={{fontSize:".72rem",color:"#e24b4a",textAlign:"center",marginBottom:".8rem",letterSpacing:".04em"}}>
+                Mot de passe incorrect, réessayez.
+              </p>
+            )}
+            <div style={{display:"flex",gap:".7rem",marginTop:".8rem"}}>
+              <button onClick={()=>{ setShowPwd(false); setPwdInput(""); }} style={{flex:1,padding:".65rem",background:"none",border:`1px solid ${C.border}`,fontFamily:"'Jost',sans-serif",fontWeight:300,fontSize:".48rem",letterSpacing:".2em",textTransform:"uppercase",color:C.textMd,cursor:"pointer"}}>
+                Annuler
+              </button>
+              <button onClick={handlePwdSubmit} style={{flex:1,padding:".65rem",background:C.terra,border:"none",fontFamily:"'Jost',sans-serif",fontWeight:300,fontSize:".48rem",letterSpacing:".2em",textTransform:"uppercase",color:C.white,cursor:"pointer",transition:"background .25s"}}
+                onMouseEnter={e=>e.currentTarget.style.background=C.terraDk}
+                onMouseLeave={e=>e.currentTarget.style.background=C.terra}>
+                Entrer →
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TOAST */}
+      <div style={{
+        position:"fixed",bottom:"6rem",right:"2.2rem",zIndex:1001,
+        background:C.white,border:`1px solid ${C.border}`,
+        color:C.terra,padding:".7rem 1.4rem",
+        fontSize:".5rem",letterSpacing:".18em",textTransform:"uppercase",
+        boxShadow:"0 4px 20px rgba(107,63,40,.1)",
+        opacity: toast ? 1 : 0, transform: toast ? "none" : "translateY(8px)",
+        transition:"all .35s",pointerEvents:"none",
+      }}>
+        {toast}
+      </div>
+    </>
+  );
+}
